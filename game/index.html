@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable duel arena for autonomous bots</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0e1a; --panel: #121830; --panel2: #171f3d; --line: #28335f;
+    --ink: #eef2ff; --mut: #93a3cf; --acc: #2ec5ff; --good: #37e0a0; --bad: #ff5d8f; --gold: #ffb02e;
+  }
+  body { background: radial-gradient(1100px 520px at 50% -120px, #1d2a5e 0%, var(--bg) 60%); color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; min-height: 100vh; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 14px 18px 22px; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .logo { font-size: 34px; font-weight: 900; letter-spacing: .5px; }
+  .logo b { color: var(--acc); } .logo span { color: var(--gold); }
+  .sub { color: var(--mut); font-size: 13.5px; max-width: 560px; line-height: 1.35; }
+  nav { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  nav button, .btn { background: var(--panel2); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 9px; padding: 8px 14px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  nav button.on { background: var(--acc); color: #04222f; border-color: var(--acc); }
+  .btn:hover, nav button:hover { filter: brightness(1.18); }
+  .btn.primary { background: var(--good); color: #04301f; border-color: var(--good); }
+  .rules { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  .rule { background: #0e1430cc; border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; font-size: 13px; color: var(--mut); }
+  .rule b { color: var(--ink); }
+  .screen { display: none; } .screen.on { display: block; }
+  .panel { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px 16px; }
+  .controls { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-bottom: 12px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--mut); text-transform: uppercase; letter-spacing: .6px; }
+  select, input[type=text], textarea { background: #0b1026; color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; font-size: 15px; font-weight: 600; }
+  .seedhash { margin-left: auto; text-align: right; }
+  .seedhash .seed { font-size: 27px; font-weight: 900; color: var(--gold); letter-spacing: .5px; }
+  .seedhash .hash { font-size: 19px; font-weight: 800; color: var(--acc); font-family: Consolas, monospace; }
+  .seedhash small { display: block; color: var(--mut); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+  .duelgrid { display: grid; grid-template-columns: 1fr 300px 1fr; gap: 12px; align-items: stretch; }
+  .botcard { border-radius: 14px; padding: 14px 16px; border: 2px solid var(--line); background: var(--panel); position: relative; }
+  .botcard.winner { border-color: var(--good); box-shadow: 0 0 0 2px #37e0a055, 0 10px 30px #0008; }
+  .botcard .seat { font-size: 12px; font-weight: 800; color: var(--mut); text-transform: uppercase; letter-spacing: 1.2px; }
+  .botcard .name { font-size: 32px; font-weight: 900; line-height: 1.05; }
+  .botcard .tag { color: var(--mut); font-size: 13px; margin-bottom: 8px; }
+  .bidbig { font-size: 58px; font-weight: 900; line-height: 1; }
+  .bidbig small { font-size: 15px; color: var(--mut); font-weight: 700; }
+  .note { font-size: 13.5px; color: var(--mut); min-height: 18px; }
+  .note .win { color: var(--good); font-weight: 900; } .note .inv { color: var(--bad); font-weight: 800; }
+  .capbar { height: 16px; background: #0b1026; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 8px 0 4px; }
+  .capfill { height: 100%; border-radius: 8px; transition: width .25s; }
+  .caprow { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--mut); font-weight: 700; }
+  .score { font-size: 30px; font-weight: 900; }
+  .vs { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+    background: #0e1430; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .vs .ord { font-size: 15px; font-weight: 800; color: var(--mut); text-transform: uppercase; letter-spacing: 1px; }
+  .vs .size { font-size: 44px; font-weight: 900; }
+  .vs .ceil { font-size: 19px; font-weight: 800; color: var(--gold); }
+  .vs .why { font-size: 14.5px; line-height: 1.35; color: var(--ink); background: #16204a; border-radius: 9px; padding: 8px 10px; }
+  .transport { display: flex; gap: 8px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
+  .transport .pos { font-weight: 800; color: var(--mut); font-size: 14.5px; }
+  input[type=range] { flex: 1; min-width: 180px; accent-color: var(--acc); height: 28px; }
+  .timeline { display: grid; grid-template-columns: repeat(15, 1fr); gap: 5px; }
+  .cell { border: 1px solid var(--line); border-radius: 8px; padding: 5px 2px; text-align: center; background: #0d1330;
+    font-size: 12px; font-weight: 800; color: var(--mut); cursor: pointer; line-height: 1.25; }
+  .cell b { display: block; font-size: 15px; color: var(--ink); }
+  .cell.cur { outline: 2px solid #fff; color: #fff; }
+  .cell.done { color: var(--ink); }
+  .leglabel { font-size: 12.5px; font-weight: 800; color: var(--mut); text-transform: uppercase; letter-spacing: 1px; margin: 10px 0 5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+  th { text-align: left; color: var(--mut); font-size: 12px; text-transform: uppercase; letter-spacing: .8px; padding: 7px 9px; border-bottom: 2px solid var(--line); }
+  td { padding: 8px 9px; border-bottom: 1px solid #1e2952; font-weight: 650; }
+  tr.top td { background: #17351f66; }
+  .dot { display: inline-block; width: 13px; height: 13px; border-radius: 4px; margin-right: 8px; vertical-align: -1px; }
+  .bigseed { display: flex; gap: 26px; align-items: center; flex-wrap: wrap; background: #0e1430; border: 2px solid var(--gold);
+    border-radius: 14px; padding: 12px 20px; margin-bottom: 12px; }
+  .bigseed .v { font-size: 50px; font-weight: 900; line-height: 1.02; }
+  .bigseed .v.hash { color: var(--acc); font-family: Consolas, monospace; font-size: 44px; }
+  .bigseed small { display: block; color: var(--mut); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.4px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  pre { background: #0b1026; border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px;
+    font-family: Consolas, monospace; font-size: 13.5px; line-height: 1.45; overflow: auto; color: #cfe3ff; }
+  textarea { width: 100%; height: 150px; font-family: Consolas, monospace; font-size: 12px; font-weight: 400; }
+  h2 { font-size: 24px; margin-bottom: 6px; } h3 { font-size: 17px; margin: 12px 0 6px; }
+  p.lead { color: var(--mut); font-size: 14.5px; line-height: 1.45; margin-bottom: 10px; }
+  .scroll { max-height: 330px; overflow: auto; }
+  .pos { color: var(--good); font-weight: 900; } .neg { color: var(--bad); font-weight: 900; }
+  .foot { color: var(--mut); font-size: 12.5px; margin-top: 12px; text-align: center; }
+  @media (max-width: 900px) { .duelgrid, .cols { grid-template-columns: 1fr; } .timeline { grid-template-columns: repeat(10, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="logo">BOT<b>ARENA</b><span>.</span></div>
+      <div class="sub">Autonomous bots duel over sealed-bid delivery orders. Watch it live, replay any seed order by order, and compare bot versions on identical tasks.</div>
+    </div>
+    <nav id="tabs">
+      <button data-screen="arena" class="on">⚔ Arena</button>
+      <button data-screen="replay">↺ Replay</button>
+      <button data-screen="league">🏆 Leaderboard</button>
+      <button data-screen="versions">⇄ Versions</button>
+      <button data-screen="dev">&lt;/&gt; Developer</button>
+    </nav>
+  </header>
+
+  <div class="rules">
+    <span class="rule"><b>30 orders</b> · size 1–5 · ceiling 8–28</span>
+    <span class="rule"><b>24 capacity</b> each bot, reset for leg 2</span>
+    <span class="rule">cost <b>3 / unit</b> · valid bid: <b>cost &lt; bid ≤ ceiling</b></span>
+    <span class="rule"><b>lowest</b> valid bid wins · tie → <b>Seat 1</b></span>
+    <span class="rule">winner earns <b>bid − cost</b></span>
+    <span class="rule">same orders <b>twice, seats swapped</b> · higher total wins</span>
+  </div>
+
+  <section id="screen-arena" class="screen on"></section>
+  <section id="screen-replay" class="screen"></section>
+  <section id="screen-league" class="screen"></section>
+  <section id="screen-versions" class="screen"></section>
+  <section id="screen-dev" class="screen"></section>
+
+  <div class="foot">Deterministic engine · seeded orders and bot streams · no network, no build step · same seed + same bots = identical duel log &amp; hash</div>
+</div>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
